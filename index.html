@@ -1,0 +1,1632 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="data:,">
+<title>مساحة التفكير</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* ============ مساحة التفكير — تصميم كريمي هادي، لون واحد أخضر غامق ============ */
+:root{
+  --bg:#f7f1e3;            /* كريمي */
+  --dot:#ddd0b4;           /* نقط الشبكة */
+  --card:#fffdf6;
+  --ink:#2c2620;
+  --muted:#857761;
+  --line:#e4d8bf;
+  --accent:#1e6b4f;        /* الأخضر الغامق */
+  --accent-dark:#15503a;
+  --accent-soft:#e2efe6;
+  --shadow:0 10px 30px rgba(90,70,35,.14),0 2px 6px rgba(90,70,35,.08);
+  --radius:16px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  margin:0;overflow:hidden;background:var(--bg);color:var(--ink);
+  font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;
+}
+button{font:inherit;cursor:pointer}
+input,textarea{font:inherit;color:inherit}
+
+/* ---------- اللوحة ---------- */
+#viewport{
+  position:fixed;inset:0;overflow:hidden;touch-action:none;
+  background-color:var(--bg);
+  background-image:radial-gradient(circle,var(--dot) 1.4px,transparent 1.5px);
+  background-size:24px 24px;
+  cursor:grab;
+}
+#viewport.panning{cursor:grabbing}
+#viewport.tool-draw,#viewport.tool-erase{cursor:crosshair}
+#viewport.connecting{cursor:crosshair}
+#viewport.marqueeing{cursor:crosshair}
+#viewport.space-pan{cursor:grab}
+#marquee{
+  position:absolute;z-index:15;display:none;pointer-events:none;
+  border:1.5px solid var(--accent);border-radius:4px;
+  background:rgba(30,107,79,.13);
+}
+#marquee.show{display:block}
+#help kbd{
+  direction:ltr;unicode-bidi:embed;display:inline-block;background:#fff;
+  border:1px solid var(--line);border-bottom-width:2.5px;border-radius:6px;
+  padding:0 6px;font:600 12px/1.7 inherit;color:var(--accent-dark);
+}
+.ctx-count{color:var(--accent-dark)}
+#world{position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0}
+#world svg{position:absolute;left:0;top:0;width:2px;height:2px;overflow:visible;pointer-events:none}
+#linksSvg{pointer-events:none}
+#linksSvg .hit{pointer-events:stroke;cursor:pointer}
+#cards{position:absolute;left:0;top:0}
+#labels{position:absolute;left:0;top:0}
+body.tool-draw .card,body.tool-erase .card{pointer-events:none}
+
+/* ---------- الكروت ---------- */
+.card{
+  position:absolute;background:var(--card);border:1px solid var(--line);
+  border-radius:var(--radius);box-shadow:var(--shadow);
+  display:flex;flex-direction:column;user-select:none;
+}
+.card.selected{outline:2.5px solid var(--accent);outline-offset:1px}
+.card.link-target{outline:2.5px dashed var(--accent);outline-offset:3px}
+.card-head{
+  display:flex;align-items:center;gap:6px;padding:7px 10px 4px;
+  cursor:grab;flex:none;min-height:34px;
+}
+.card-head:active{cursor:grabbing}
+.grip{color:#c9b992;font-size:13px;letter-spacing:2px;line-height:1;flex:none}
+.card-kind{font-size:11.5px;color:var(--muted);font-weight:600;flex:none}
+.card-title{
+  flex:1;min-width:0;border:0;background:transparent;font-weight:700;font-size:16px;
+  padding:2px 4px;border-radius:8px;outline:none;
+}
+.card-title:focus{background:var(--accent-soft)}
+.card-del{
+  flex:none;width:28px;height:28px;border:0;border-radius:9px;background:transparent;
+  color:var(--muted);font-size:16px;line-height:1;display:grid;place-items:center;
+}
+.card-del:hover{background:#f7e3dd;color:#b3402a}
+.card-body{
+  flex:1;border:0;background:transparent;resize:none;outline:none;
+  padding:2px 14px 12px;font-size:14.5px;line-height:1.75;width:100%;
+}
+.card-body::placeholder,.card-title::placeholder{color:#b7a888}
+.card-media{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;margin:2px 8px;border-radius:11px;background:#efe7d3;min-height:0}
+.card-media img,.card-media video{width:100%;height:100%;object-fit:contain;display:block}
+.card-caption{
+  flex:none;border:0;background:transparent;outline:none;text-align:center;
+  font-size:13px;color:var(--muted);padding:6px 10px 10px;width:100%;
+}
+.card-caption::placeholder{color:#c2b294}
+.media-missing{padding:22px 16px;text-align:center;color:var(--muted);font-size:13.5px;line-height:1.8}
+.media-missing button{
+  margin-top:8px;border:1px solid var(--accent);color:var(--accent);background:#fff;
+  border-radius:999px;padding:7px 16px;font-weight:600;min-height:36px;
+}
+/* ملاحظة ملونة */
+.card.note{border-color:rgba(0,0,0,.06)}
+.card.note .card-head{justify-content:space-between}
+.card.note .tape{
+  position:absolute;top:-9px;right:50%;transform:translateX(50%) rotate(-2deg);
+  width:74px;height:19px;background:rgba(255,255,255,.55);
+  border-inline:1px dashed rgba(0,0,0,.08);border-radius:2px;pointer-events:none;
+}
+.card.note .card-body{font-size:16.5px;line-height:1.8;padding-top:4px;font-weight:500}
+
+/* منافذ التوصيل على طراز n8n */
+.port{
+  position:absolute;top:50%;width:19px;height:19px;border-radius:50%;
+  transform:translateY(-50%);z-index:5;display:grid;place-items:center;
+  font-size:13px;font-weight:700;line-height:1;cursor:crosshair;touch-action:none;
+}
+.port::after{content:"";position:absolute;inset:-11px;border-radius:50%}
+.port-out{right:-10px;background:var(--accent);color:#fff;border:2px solid #fffdf6;box-shadow:0 2px 7px rgba(30,107,79,.45)}
+.port-in{left:-10px;background:#fffdf6;border:2.5px solid var(--accent)}
+.port-in::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.port:hover{transform:translateY(-50%) scale(1.25)}
+.port.armed{animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(30,107,79,.5)}50%{box-shadow:0 0 0 11px rgba(30,107,79,0)}}
+.resize{
+  position:absolute;left:2px;bottom:2px;width:22px;height:22px;cursor:nwse-resize;
+  touch-action:none;z-index:5;opacity:0;
+}
+.resize::before{
+  content:"";position:absolute;left:5px;bottom:5px;width:11px;height:11px;
+  border-left:2.5px solid #c9b992;border-bottom:2.5px solid #c9b992;border-bottom-left-radius:5px;
+}
+.card:hover .resize,.card.selected .resize{opacity:1}
+
+/* تسمية الوصلة */
+.link-label{
+  position:absolute;transform:translate(-50%,-50%);background:#fffdf6;
+  border:1px solid var(--line);color:var(--accent-dark);border-radius:999px;
+  font-size:12.5px;font-weight:600;padding:2px 11px;white-space:nowrap;
+  box-shadow:0 2px 8px rgba(90,70,35,.12);cursor:pointer;z-index:6;
+}
+
+/* ---------- أشرطة عائمة ---------- */
+.panel{
+  position:fixed;z-index:20;background:rgba(255,253,246,.94);backdrop-filter:blur(8px);
+  border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);
+}
+#topbar{
+  top:12px;inset-inline-start:12px;display:flex;align-items:center;gap:8px;
+  padding:7px 12px;max-width:calc(100vw - 24px);
+}
+#topbar .logo-dot{width:11px;height:11px;border-radius:50%;background:var(--accent);flex:none}
+#boardTitle{
+  border:0;background:transparent;font-weight:700;font-size:17px;outline:none;
+  width:170px;min-width:0;padding:4px 2px;border-radius:8px;
+}
+#boardTitle:focus{background:var(--accent-soft)}
+#saveStatus{font-size:12px;color:var(--muted);white-space:nowrap}
+#saveStatus b{color:var(--accent);font-weight:600}
+.top-actions{display:flex;gap:4px;border-inline-start:1px solid var(--line);padding-inline-start:8px}
+.icon-btn{
+  width:38px;height:38px;border:0;border-radius:11px;background:transparent;color:var(--ink);
+  display:grid;place-items:center;flex:none;
+}
+.icon-btn:hover{background:var(--accent-soft)}
+.icon-btn svg{width:19px;height:19px}
+.icon-btn:disabled{opacity:.32;cursor:default;background:transparent}
+
+#toolbar{
+  bottom:calc(14px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;gap:5px;padding:7px;flex-wrap:wrap;justify-content:center;
+  max-width:calc(100vw - 16px);
+}
+.tool-btn{
+  display:flex;align-items:center;gap:6px;border:0;background:transparent;color:var(--ink);
+  border-radius:12px;padding:8px 12px;font-size:13.5px;font-weight:600;min-height:40px;white-space:nowrap;
+}
+.tool-btn svg{width:18px;height:18px;flex:none}
+.tool-btn:hover{background:var(--accent-soft)}
+.tool-btn.active{background:var(--accent);color:#fff}
+.tool-sep{width:1px;height:26px;background:var(--line);flex:none}
+
+#contextbar{
+  bottom:calc(76px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  left:50%;transform:translateX(-50%);
+  display:none;align-items:center;gap:7px;padding:8px 12px;font-size:13px;font-weight:600;
+  max-width:calc(100vw - 16px);flex-wrap:wrap;justify-content:center;
+}
+#contextbar.show{display:flex}
+.swatch{width:27px;height:27px;border-radius:50%;border:2px solid rgba(0,0,0,.1);padding:0;flex:none}
+.swatch.active{outline:2.5px solid var(--accent);outline-offset:2px}
+.width-btn{width:34px;height:34px;border:1px solid var(--line);background:#fff;border-radius:10px;display:grid;place-items:center}
+.width-btn span{background:var(--ink);border-radius:50%;display:block}
+.width-btn.active{border-color:var(--accent);background:var(--accent-soft)}
+.ctx-btn{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 14px;font-weight:600;min-height:36px}
+.ctx-btn.danger{color:#b3402a;border-color:#ecc9c0}
+
+#zoombar{
+  top:12px;inset-inline-end:12px;display:flex;align-items:center;gap:2px;padding:5px;
+}
+#zoombar button{
+  width:38px;height:38px;border:0;border-radius:11px;background:transparent;
+  font-size:17px;display:grid;place-items:center;color:var(--ink);
+}
+#zoombar button:hover{background:var(--accent-soft)}
+#zoomLabel{min-width:52px;text-align:center;font-size:13px;font-weight:600;color:var(--muted);direction:ltr;unicode-bidi:embed}
+#zoombar .fit{width:auto;padding:0 12px;font-size:13px;font-weight:600}
+
+#connectHint{
+  position:fixed;z-index:21;top:70px;left:50%;transform:translateX(-50%);
+  background:var(--accent);color:#fff;border-radius:999px;padding:8px 18px;
+  font-size:13.5px;font-weight:600;box-shadow:var(--shadow);display:none;
+  align-items:center;gap:12px;max-width:calc(100vw - 24px);text-align:center;
+}
+#connectHint.show{display:flex}
+#connectHint button{background:#fff;color:var(--accent-dark);border:0;border-radius:999px;padding:4px 14px;font-weight:700;min-height:32px}
+
+#dropHint{
+  position:fixed;inset:14px;z-index:30;border:3px dashed var(--accent);border-radius:26px;
+  background:rgba(226,239,230,.75);display:none;place-items:center;pointer-events:none;
+  font-size:24px;font-weight:700;color:var(--accent-dark);
+}
+#dropHint.show{display:grid}
+
+#help{
+  top:70px;inset-inline-start:12px;width:min(340px,calc(100vw - 24px));
+  padding:18px 20px;font-size:14px;line-height:1.9;display:none;
+}
+#help.show{display:block}
+#help h2{margin:0 0 8px;font-size:17px}
+#help ul{margin:0;padding-inline-start:19px}
+#help b{color:var(--accent-dark)}
+
+#toast{
+  position:fixed;z-index:40;bottom:calc(132px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  left:50%;transform:translate(-50%,16px);background:#33302a;color:#fdf8ec;
+  border-radius:13px;padding:10px 20px;font-size:14px;font-weight:500;opacity:0;
+  pointer-events:none;transition:.25s;max-width:calc(100vw - 32px);text-align:center;
+}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+
+#labelEditor{
+  position:fixed;z-index:41;display:none;gap:6px;padding:7px;align-items:center;
+}
+#labelEditor.show{display:flex}
+#labelEditor input{
+  border:1px solid var(--line);border-radius:10px;padding:8px 12px;outline:none;
+  width:190px;background:#fff;font-size:14px;
+}
+#labelEditor button{background:var(--accent);color:#fff;border:0;border-radius:10px;padding:8px 16px;font-weight:700;min-height:38px}
+
+@media (max-width:640px){
+  #topbar{padding:6px 10px;gap:5px}
+  #boardTitle{width:88px;font-size:15px}
+  #saveStatus{display:none}
+  .top-actions{padding-inline-start:5px;gap:2px}
+  .top-actions .icon-btn:nth-child(3),.top-actions .icon-btn:nth-child(4){display:none}
+  .icon-btn{width:36px;height:36px}
+  #zoombar{top:66px}
+  #toolbar{flex-wrap:nowrap;padding:6px;gap:3px}
+  .tool-btn{padding:9px 11px;min-height:44px}
+  .tool-btn .lbl{display:none}
+  #contextbar{bottom:calc(78px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+}
+@media (prefers-reduced-motion:reduce){.port.armed{animation:none}#toast{transition:none}}
+</style>
+</head>
+<body>
+
+<div id="viewport">
+  <div id="marquee"></div>
+  <div id="world">
+    <svg id="strokesSvg"></svg>
+    <svg id="linksSvg"></svg>
+    <div id="cards"></div>
+    <div id="labels"></div>
+    <svg id="tempSvg"></svg>
+  </div>
+</div>
+
+<header class="panel" id="topbar">
+  <span class="logo-dot"></span>
+  <input id="boardTitle" value="مساحة التفكير" aria-label="اسم اللوحة">
+  <span id="saveStatus"><b>●</b> اتحفظ</span>
+  <div class="top-actions">
+    <button class="icon-btn" id="undoBtn" title="تراجع (Ctrl+Z)" aria-label="تراجع">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>
+    </button>
+    <button class="icon-btn" id="redoBtn" title="إعادة (Ctrl+Y)" aria-label="إعادة">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg>
+    </button>
+    <button class="icon-btn" id="exportBtn" title="تصدير اللوحة JSON" aria-label="تصدير">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 21h16"/></svg>
+    </button>
+    <button class="icon-btn" id="importBtn" title="استيراد لوحة JSON" aria-label="استيراد">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M4 21h16"/></svg>
+    </button>
+    <button class="icon-btn" id="downloadHtmlBtn" title="تنزيل الملف HTML باللوحة جواه" aria-label="تنزيل ملف HTML">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 8-4 4 4 4"/><path d="m16 8 4 4-4 4"/></svg>
+    </button>
+    <button class="icon-btn" id="helpBtn" title="طريقة الاستخدام" aria-label="مساعدة">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.4 2.3c-.8.3-.9 1-.9 1.7"/><circle cx="12" cy="17" r=".5" fill="currentColor"/></svg>
+    </button>
+  </div>
+</header>
+
+<div class="panel" id="zoombar">
+  <button id="zoomOut" aria-label="تصغير">−</button>
+  <span id="zoomLabel">١٠٠٪</span>
+  <button id="zoomIn" aria-label="تكبير">+</button>
+  <button class="fit" id="fitBtn">احتواء الكل</button>
+</div>
+
+<div id="connectHint"><span id="connectHintText"></span><button id="connectDone">خلاص</button></div>
+
+<div class="panel" id="help">
+  <h2>إزاي تستخدم المساحة؟</h2>
+  <ul>
+    <li><b>التوصيل زي n8n:</b> اسحب من النقطة الخضراء <b>+</b> على يمين أي كارت لحد كارت تاني، أو دوس عليها مرة وبعدين دوس على الكروت واحد ورا التاني عشان تتفرع لكذا كارت.</li>
+    <li><b>الصور والفيديو:</b> اسحبهم من جهازك وسيبهم على اللوحة، أو الصق صورة بـ Ctrl+V، أو زرار «صورة / فيديو».</li>
+    <li><b>التحديد بالماوس:</b> اسحب على الخلفية الفاضية عشان ترسم مستطيل يحدد كل الكروت اللي جواه، و<kbd>Shift</kbd>+دوس على كارت يضيفه للتحديد أو يشيله منه، و<kbd>Shift</kbd>+سحب المستطيل يزوّد على التحديد الحالي.</li>
+    <li><b>التحريك:</b> اسحب أي كارت محدد فتتحرك المجموعة كلها مع بعض. لتحريك اللوحة نفسها: <kbd>Space</kbd>+سحب، أو السحب بالزرار الأيمن/الأوسط، وعجلة الماوس للتكبير. على الموبايل اسحب الخلفية بإصبعك.</li>
+    <li><b>الرسم:</b> اختار «رسم» وارسم بإيدك، و«ممحاة» بتمسح الرسومات.</li>
+    <li><b>تسمية وصلة:</b> دوس عليها مرتين واكتب اسمها.</li>
+    <li><b>الاختصارات:</b> <kbd>Ctrl+A</kbd> تحديد الكل، <kbd>Ctrl+C</kbd> نسخ، <kbd>Ctrl+X</kbd> قص، <kbd>Ctrl+V</kbd> لصق، <kbd>Ctrl+D</kbd> تكرار، <kbd>Delete</kbd> حذف المحدد، <kbd>Ctrl+Z</kbd> تراجع، <kbd>Ctrl+Shift+Z</kbd> أو <kbd>Ctrl+Y</kbd> إعادة، الأسهم لتحريك المحدد (<kbd>Shift</kbd>+سهم = خطوة كبيرة)، <kbd>Esc</kbd> إلغاء التحديد، <kbd>Ctrl+0</kbd> احتواء الكل، <kbd>V</kbd> تحريك و<kbd>P</kbd> رسم و<kbd>E</kbd> ممحاة.</li>
+    <li>كل حاجة بتتحفظ لوحدها في متصفحك، وزرار <b>&lt;/&gt;</b> بينزّل الملف HTML باللوحة جواه.</li>
+  </ul>
+</div>
+
+<nav class="panel" id="toolbar" aria-label="أدوات">
+  <button class="tool-btn active" data-tool="select" title="تحريك وتحديد (V)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3l14 7-6 2-2 6z"/></svg>
+    <span class="lbl">تحريك</span>
+  </button>
+  <button class="tool-btn" data-tool="draw" title="رسم حر (P)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.8 2.8 0 1 1 4 4L8 20l-5 1 1-5z"/></svg>
+    <span class="lbl">رسم</span>
+  </button>
+  <button class="tool-btn" data-tool="erase" title="ممحاة (E)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3a2.4 2.4 0 0 1 0-3.4l9.6-9.6a2.4 2.4 0 0 1 3.4 0l5.6 5.6a2.4 2.4 0 0 1 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>
+    <span class="lbl">ممحاة</span>
+  </button>
+  <button class="tool-btn keep" id="selectAllBtn" title="تحديد الكل (Ctrl+A)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3" stroke-dasharray="4 3"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></svg>
+    <span class="lbl">تحديد الكل</span>
+  </button>
+  <span class="tool-sep"></span>
+  <button class="tool-btn keep" id="addText" title="كارت نص">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h10M7 13h7"/></svg>
+    <span class="lbl">كارت</span>
+  </button>
+  <button class="tool-btn keep" id="addNote" title="ملاحظة ملونة">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14v11l-5 7H5z"/><path d="M19 14h-5v7"/></svg>
+    <span class="lbl">ملاحظة</span>
+  </button>
+  <button class="tool-btn keep" id="addMedia" title="رفع صورة أو فيديو">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m4 18 5-5 3 3 4-4 4 4"/></svg>
+    <span class="lbl">صورة / فيديو</span>
+  </button>
+</nav>
+
+<div class="panel" id="contextbar"></div>
+<div id="dropHint">سيب الملفات هنا</div>
+<div id="toast" role="status"></div>
+
+<div class="panel" id="labelEditor">
+  <input id="labelInput" placeholder="اسم الوصلة… (فاضي = من غير اسم)">
+  <button id="labelSave">حفظ</button>
+</div>
+
+<input type="file" id="fileInput" accept="image/*,video/*" multiple hidden>
+<input type="file" id="importInput" accept="application/json,.json" hidden>
+
+<script>
+/* =====================================================================
+   مساحة التفكير — كود HTML/CSS/JS صريح في ملف واحد، من غير أي مكتبات.
+   البنية بسيطة عشان تتنقل لفريم ورك بعدين:
+   state = { title, cards[], links[], strokes[], view{x,y,k} }
+   card  = { id, type:'text'|'note'|'image'|'video', x,y,w,h,z,
+             title, body, color, src, caption, needsFile }
+   link  = { id, from, to, label }
+   stroke= { id, color, width, points:[[x,y],...] }
+   ===================================================================== */
+'use strict';
+const $ = s => document.querySelector(s);
+const viewport = $('#viewport'), world = $('#world'), cardsEl = $('#cards');
+const strokesSvg = $('#strokesSvg'), linksSvg = $('#linksSvg'), tempSvg = $('#tempSvg');
+const labelsEl = $('#labels'), toastEl = $('#toast'), contextbar = $('#contextbar');
+const STORE_KEY = 'thinking-space-v1';
+const NOTE_COLORS = ['#fbe7a1','#f6c9d4','#bfe3cf','#bcd9ea','#d9cdf0','#f6cfae'];
+const DRAW_COLORS = ['#1e6b4f','#2c2620','#b3402a','#2a5d8a','#c98a1b','#7a4a8a'];
+const VIDEO_STORE_LIMIT = 3.5 * 1024 * 1024; // فيديو أكبر من كده بيظهر في الجلسة بس
+
+let state, tool = 'select';
+let selectedCards = new Set();               // مجموعة الكروت المحددة (تحديد متعدد)
+let selectedLink = null;                     // وصلة محددة لوحدها
+let clipboard = null;                        // {cards, links} من Ctrl+C / Ctrl+X
+let pasteCount = 0;
+let armed = null;                            // {from:id} أو {to:id} وضع التوصيل بالدوس
+let drag = null;                             // عملية السحب الحالية
+let drawColor = DRAW_COLORS[0], drawWidth = 3, noteColor = NOTE_COLORS[0];
+let topZ = 1, quotaWarned = false, pendingReplaceId = null;
+const cardEls = new Map();
+const pointers = new Map();
+let pinch = null, spaceDown = false;
+
+const uid = () => 'id' + Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+const clamp = (v,a,b) => Math.min(b, Math.max(a, v));
+const cardById = id => state.cards.find(c => c.id === id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, m =>
+  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const arabicNum = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+
+/* ---------- الحالة الابتدائية ---------- */
+function seedState(){
+  const a=uid(), b=uid(), c=uid(), d=uid();
+  return {
+    title:'مساحة التفكير',
+    view:{ x:30, y:96, k:1 },
+    cards:[
+      { id:a, type:'text', x:40, y:60, w:260, h:180, z:1,
+        title:'فكرة المشروع', body:'اكتب هنا الفكرة الأساسية، ووصّلها بباقي الكروت من النقطة الخضراء + على يمين الكارت.' },
+      { id:b, type:'note', x:420, y:30, w:215, h:165, z:2, color:NOTE_COLORS[0],
+        body:'ملاحظة سريعة\nدي ملاحظة ملونة، دوس عليها واكتب.' },
+      { id:c, type:'text', x:420, y:300, w:260, h:170, z:3,
+        title:'الخطوة الجاية', body:'من نفس النقطة الخضراء تقدر تتفرع لكذا كارت في نفس الوقت، زي n8n بالظبط.' },
+      { id:d, type:'note', x:800, y:170, w:215, h:165, z:4, color:NOTE_COLORS[2],
+        body:'أسئلة مفتوحة؟\nاسحب صور وفيديوهات وسيبها هنا.' },
+    ],
+    links:[
+      { id:uid(), from:a, to:b, label:'ملاحظات' },
+      { id:uid(), from:a, to:c, label:'بعدين' },
+      { id:uid(), from:b, to:d, label:'' },
+      { id:uid(), from:c, to:d, label:'تجميع' },
+    ],
+    strokes:[],
+  };
+}
+
+/* تعقيم الحالة: أي ملف مستورد أو تخزين قديم يعدي من هنا الأول */
+function sanitizeState(s){
+  const num = (v, d) => (typeof v === 'number' && isFinite(v)) ? v : d;
+  const str = (v, max) => typeof v === 'string' ? v.slice(0, max) : '';
+  const hex = v => (typeof v === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(v)) ? v : null;
+  const idMap = new Map(); const used = new Set();
+  const safeId = old => {
+    if(typeof old === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(old) && !used.has(old)){
+      used.add(old); idMap.set(old, old); return old;
+    }
+    const fresh = uid(); used.add(fresh);
+    if(typeof old === 'string' && !idMap.has(old)) idMap.set(old, fresh);
+    return fresh;
+  };
+  const types = ['text','note','image','video'];
+  const cards = (Array.isArray(s.cards) ? s.cards : []).slice(0, 500).map(c=>{
+    c = (c && typeof c === 'object') ? c : {};
+    const type = types.includes(c.type) ? c.type : 'text';
+    let src = '';
+    if((type === 'image' || type === 'video') && typeof c.src === 'string'
+       && /^data:(image|video)\/[a-zA-Z0-9.+-]+;base64,/.test(c.src)) src = c.src;
+    return {
+      id: safeId(c.id), type,
+      x: clamp(num(c.x, 0), -100000, 100000), y: clamp(num(c.y, 0), -100000, 100000),
+      w: clamp(num(c.w, 260), 120, 1400), h: clamp(num(c.h, 180), 90, 1400),
+      z: clamp(num(c.z, 1), 1, 100000),
+      title: str(c.title, 200), body: str(c.body, 20000), caption: str(c.caption, 500),
+      color: hex(c.color) || NOTE_COLORS[0],
+      src, needsFile: (type === 'image' || type === 'video') && !src,
+    };
+  });
+  const cardIds = new Set(cards.map(c => c.id));
+  const links = (Array.isArray(s.links) ? s.links : []).slice(0, 1000)
+    .map(l=>{
+      l = (l && typeof l === 'object') ? l : {};
+      return { id: safeId(l.id),
+               from: idMap.get(l.from), to: idMap.get(l.to),
+               label: str(l.label, 120) };
+    })
+    .filter(l => cardIds.has(l.from) && cardIds.has(l.to) && l.from !== l.to);
+  const strokes = (Array.isArray(s.strokes) ? s.strokes : []).slice(0, 1000).map(st=>{
+    st = (st && typeof st === 'object') ? st : {};
+    const points = (Array.isArray(st.points) ? st.points : []).slice(0, 5000)
+      .filter(pt => Array.isArray(pt) && isFinite(pt[0]) && isFinite(pt[1]))
+      .map(pt => [clamp(pt[0], -100000, 100000), clamp(pt[1], -100000, 100000)]);
+    return { id: safeId(st.id), color: hex(st.color) || DRAW_COLORS[0],
+             width: clamp(num(st.width, 3), 0.5, 40), points };
+  }).filter(st => st.points.length);
+  const v = (s.view && typeof s.view === 'object') ? s.view : {};
+  return {
+    title: str(s.title, 120) || 'مساحة التفكير',
+    cards, links, strokes,
+    view: { x: num(v.x, 30), y: num(v.y, 96), k: clamp(num(v.k, 1), 0.12, 2.5) },
+  };
+}
+
+function loadState(){
+  try{
+    const raw = localStorage.getItem(STORE_KEY);
+    if(raw){
+      const s = JSON.parse(raw);
+      if(s && Array.isArray(s.cards) && Array.isArray(s.links)){
+        return sanitizeState(s);
+      }
+    }
+  }catch(e){/* تخزين مش متاح */}
+  return seedState();
+}
+
+/* ---------- الحفظ التلقائي ---------- */
+function serialize(){
+  const copy = JSON.parse(JSON.stringify(state));
+  copy.cards.forEach(c=>{
+    if(c.src && c.src.startsWith('blob:')){ c.src=''; c.needsFile=true; }
+  });
+  return copy;
+}
+let saveTimer = null;
+function save(){
+  $('#saveStatus').innerHTML = '<b>●</b> بيتحفظ…';
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(()=>{
+    try{
+      localStorage.setItem(STORE_KEY, JSON.stringify(serialize()));
+      $('#saveStatus').innerHTML = '<b>●</b> اتحفظ';
+    }catch(e){
+      $('#saveStatus').innerHTML = 'مش قادر يحفظ';
+      if(!quotaWarned){
+        quotaWarned = true;
+        toast('مساحة الحفظ المحلية امتلأت، فآخر تعديلات ممكن ما تتحفظش. صدّر اللوحة JSON أو امسح ملفات كبيرة.');
+      }
+    }
+  }, 250);
+}
+
+/* ---------- تراجع / إعادة ---------- */
+let history = [], histIdx = -1, recordTimer = null;
+function snapshot(){
+  const s = serialize(); delete s.view; return JSON.stringify(s);
+}
+function record(){
+  const snap = snapshot();
+  if(history[histIdx] === snap) return;
+  history = history.slice(0, histIdx + 1);
+  history.push(snap);
+  if(history.length > 40) history.shift();
+  histIdx = history.length - 1;
+  updateUndoBtns();
+}
+function recordSoon(){ clearTimeout(recordTimer); recordTimer = setTimeout(record, 700); }
+function restore(snap){
+  const view = state.view;
+  state = JSON.parse(snap); state.view = view;
+  selectedCards.clear(); selectedLink = null; disarm();
+  renderAll(); save(); updateUndoBtns();
+}
+function undo(){ if(histIdx > 0){ histIdx--; restore(history[histIdx]); } }
+function redo(){ if(histIdx < history.length - 1){ histIdx++; restore(history[histIdx]); } }
+function updateUndoBtns(){
+  $('#undoBtn').disabled = histIdx <= 0;
+  $('#redoBtn').disabled = histIdx >= history.length - 1;
+}
+function commit(){ record(); save(); }
+
+/* ---------- تنبيه صغير ---------- */
+let toastTimer = null;
+function toast(msg){
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=> toastEl.classList.remove('show'), 3600);
+}
+
+/* ---------- إحداثيات ---------- */
+function toWorld(clientX, clientY){
+  const r = viewport.getBoundingClientRect();
+  return { x:(clientX - r.left - state.view.x) / state.view.k,
+           y:(clientY - r.top  - state.view.y) / state.view.k };
+}
+function viewCenter(){
+  const r = viewport.getBoundingClientRect();
+  return toWorld(r.left + r.width/2, r.top + r.height/2);
+}
+function applyView(){
+  const v = state.view;
+  world.style.transform = `translate(${v.x}px,${v.y}px) scale(${v.k})`;
+  viewport.style.backgroundSize = `${24*v.k}px ${24*v.k}px`;
+  viewport.style.backgroundPosition = `${v.x}px ${v.y}px`;
+  $('#zoomLabel').textContent = arabicNum(Math.round(v.k*100)) + '٪';
+}
+function zoomAt(clientX, clientY, factor){
+  const v = state.view, r = viewport.getBoundingClientRect();
+  const px = clientX - r.left, py = clientY - r.top;
+  const k2 = clamp(v.k * factor, 0.12, 2.5);
+  v.x = px - (px - v.x) * (k2 / v.k);
+  v.y = py - (py - v.y) * (k2 / v.k);
+  v.k = k2;
+  applyView(); save();
+}
+function fitView(){
+  if(!state.cards.length && !state.strokes.length){
+    state.view = { x:30, y:96, k:1 }; applyView(); return;
+  }
+  let minX=1e9, minY=1e9, maxX=-1e9, maxY=-1e9;
+  state.cards.forEach(c=>{
+    minX=Math.min(minX,c.x); minY=Math.min(minY,c.y);
+    maxX=Math.max(maxX,c.x+c.w); maxY=Math.max(maxY,c.y+c.h);
+  });
+  state.strokes.forEach(s=> s.points.forEach(p=>{
+    minX=Math.min(minX,p[0]); minY=Math.min(minY,p[1]);
+    maxX=Math.max(maxX,p[0]); maxY=Math.max(maxY,p[1]);
+  }));
+  const r = viewport.getBoundingClientRect();
+  const pad = r.width < 640 ? 26 : 70, topReserve = 84, bottomReserve = 92;
+  const availH = Math.max(160, r.height - topReserve - bottomReserve);
+  const k = clamp(Math.min((r.width-pad*2)/(maxX-minX||1), availH/(maxY-minY||1)), 0.12, 1.4);
+  state.view.k = k;
+  state.view.x = (r.width - (maxX-minX)*k)/2 - minX*k;
+  state.view.y = topReserve + (availH - (maxY-minY)*k)/2 - minY*k;
+  applyView(); save();
+}
+
+/* ---------- رسم الوصلات (منحنى n8n) ---------- */
+function outAnchor(c){ return { x:c.x + c.w, y:c.y + c.h/2 }; }
+function inAnchor(c){ return { x:c.x, y:c.y + c.h/2 }; }
+function linkPathD(p1, p2){
+  const dx = Math.max(46, Math.abs(p2.x - p1.x) * 0.5);
+  return `M ${p1.x} ${p1.y} C ${p1.x+dx} ${p1.y}, ${p2.x-dx} ${p2.y}, ${p2.x} ${p2.y}`;
+}
+function linkMid(p1, p2){
+  const dx = Math.max(46, Math.abs(p2.x - p1.x) * 0.5);
+  const c1 = {x:p1.x+dx, y:p1.y}, c2 = {x:p2.x-dx, y:p2.y}, t = 0.5, u = 1-t;
+  return {
+    x: u*u*u*p1.x + 3*u*u*t*c1.x + 3*u*t*t*c2.x + t*t*t*p2.x,
+    y: u*u*u*p1.y + 3*u*u*t*c1.y + 3*u*t*t*c2.y + t*t*t*p2.y,
+  };
+}
+function renderLinks(){
+  let svg = `<defs><marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5"
+      markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#1e6b4f"/></marker>
+    <marker id="arrowSel" viewBox="0 0 10 10" refX="8.5" refY="5"
+      markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#b3402a"/></marker></defs>`;
+  labelsEl.innerHTML = '';
+  state.links.forEach(l=>{
+    const a = cardById(l.from), b = cardById(l.to);
+    if(!a || !b) return;
+    const p1 = outAnchor(a), p2 = inAnchor(b), d = linkPathD(p1, p2);
+    const sel = selectedLink === l.id;
+    const inGroup = selectedCards.has(l.from) && selectedCards.has(l.to);
+    svg += `<path d="${d}" fill="none" stroke="${sel ? '#b3402a' : '#1e6b4f'}"
+      stroke-width="${sel || inGroup ? 3.6 : 2.6}" stroke-linecap="round"
+      marker-end="url(#${sel ? 'arrowSel' : 'arrow'})"/>`;
+    svg += `<path class="hit" data-link="${esc(l.id)}" d="${d}" fill="none"
+      stroke="transparent" stroke-width="16"/>`;
+    if(l.label){
+      const m = linkMid(p1, p2);
+      const el = document.createElement('div');
+      el.className = 'link-label';
+      el.textContent = l.label;
+      el.style.left = m.x + 'px'; el.style.top = m.y + 'px';
+      el.title = 'دوس مرتين لتعديل الاسم';
+      el.addEventListener('dblclick', e=>{ e.stopPropagation(); openLabelEditor(l.id, e.clientX, e.clientY); });
+      el.addEventListener('pointerdown', e=> e.stopPropagation());
+      labelsEl.appendChild(el);
+    }
+  });
+  linksSvg.innerHTML = svg;
+  linksSvg.querySelectorAll('.hit').forEach(p=>{
+    p.addEventListener('pointerdown', e=>{
+      if(tool !== 'select') return;
+      e.stopPropagation();
+      select('link', p.dataset.link);
+    });
+    p.addEventListener('dblclick', e=>{
+      e.stopPropagation();
+      openLabelEditor(p.dataset.link, e.clientX, e.clientY);
+    });
+  });
+}
+
+/* ---------- رسم الخطوط الحرة ---------- */
+function strokeD(points){
+  if(points.length < 2) points = [points[0], [points[0][0]+0.1, points[0][1]+0.1]];
+  let d = `M ${points[0][0]} ${points[0][1]}`;
+  for(let i = 1; i < points.length - 1; i++){
+    const mx = (points[i][0] + points[i+1][0]) / 2;
+    const my = (points[i][1] + points[i+1][1]) / 2;
+    d += ` Q ${points[i][0]} ${points[i][1]} ${mx} ${my}`;
+  }
+  const last = points[points.length-1];
+  d += ` L ${last[0]} ${last[1]}`;
+  return d;
+}
+function renderStrokes(){
+  strokesSvg.innerHTML = state.strokes.map(s =>
+    `<path d="${strokeD(s.points)}" fill="none" stroke="${esc(s.color)}"
+       stroke-width="${s.width}" stroke-linecap="round" stroke-linejoin="round"/>`
+  ).join('');
+}
+
+
+/* ---------- بناء الكروت ---------- */
+const KIND_LABEL = { text:'كارت', note:'ملاحظة', image:'صورة', video:'فيديو' };
+function createCardEl(card){
+  const el = document.createElement('div');
+  el.className = 'card' + (card.type === 'note' ? ' note' : '');
+  el.dataset.id = card.id;
+  el.style.left = card.x + 'px'; el.style.top = card.y + 'px';
+  el.style.width = card.w + 'px'; el.style.height = card.h + 'px';
+  el.style.zIndex = card.z || 1;
+  if(card.type === 'note') el.style.background = card.color || NOTE_COLORS[0];
+  if(selectedCards.has(card.id)) el.classList.add('selected');
+
+  let inner = '';
+  if(card.type === 'note'){
+    inner = `<span class="tape"></span>
+      <div class="card-head"><span class="grip">⠿</span>
+        <button class="card-del" title="حذف" aria-label="حذف الملاحظة">×</button></div>
+      <textarea class="card-body" placeholder="اكتب ملاحظتك…">${esc(card.body)}</textarea>`;
+  } else if(card.type === 'text'){
+    inner = `<div class="card-head"><span class="grip">⠿</span>
+        <input class="card-title" placeholder="عنوان الكارت" value="${esc(card.title)}">
+        <button class="card-del" title="حذف" aria-label="حذف الكارت">×</button></div>
+      <textarea class="card-body" placeholder="اكتب هنا…">${esc(card.body)}</textarea>`;
+  } else {
+    const media = card.src
+      ? (card.type === 'image'
+          ? `<img src="${esc(card.src)}" alt="${esc(card.caption || 'صورة على اللوحة')}" draggable="false">`
+          : `<video src="${esc(card.src)}" controls playsinline preload="metadata"></video>`)
+      : `<div class="media-missing">الملف ده كان كبير فما اتحفظش في المتصفح.<br>
+           <button type="button" class="reattach">إرفاق الملف تاني</button></div>`;
+    inner = `<div class="card-head"><span class="grip">⠿</span>
+        <span class="card-kind">${KIND_LABEL[card.type]}</span>
+        <span style="flex:1"></span>
+        <button class="card-del" title="حذف" aria-label="حذف">×</button></div>
+      <div class="card-media">${media}</div>
+      <input class="card-caption" placeholder="وصف صغير (اختياري)" value="${esc(card.caption)}">`;
+  }
+  inner += `<span class="port port-in" title="منفذ دخول — اسحب منه أو إليه للتوصيل"></span>
+            <span class="port port-out" title="منفذ خروج — اسحب منه لكارت تاني، أو دوس عليه وبعدين دوس على الكروت">+</span>
+            <span class="resize" title="اسحب لتغيير الحجم"></span>`;
+  el.innerHTML = inner;
+
+  /* الكتابة جوه الكارت */
+  const titleIn = el.querySelector('.card-title');
+  if(titleIn) titleIn.addEventListener('input', ()=>{ card.title = titleIn.value; save(); recordSoon(); });
+  const bodyIn = el.querySelector('.card-body');
+  if(bodyIn) bodyIn.addEventListener('input', ()=>{ card.body = bodyIn.value; save(); recordSoon(); });
+  const capIn = el.querySelector('.card-caption');
+  if(capIn) capIn.addEventListener('input', ()=>{ card.caption = capIn.value; save(); recordSoon(); });
+
+  el.querySelector('.card-del').addEventListener('pointerdown', e=> e.stopPropagation());
+  el.querySelector('.card-del').addEventListener('click', ()=> deleteCard(card.id));
+  const re = el.querySelector('.reattach');
+  if(re) re.addEventListener('click', ()=>{ pendingReplaceId = card.id; $('#fileInput').click(); });
+
+  /* المنافذ: بداية التوصيل */
+  el.querySelector('.port-out').addEventListener('pointerdown', e=> startConnect(e, card.id, 'out'));
+  el.querySelector('.port-in').addEventListener('pointerdown', e=> startConnect(e, card.id, 'in'));
+
+  /* تغيير الحجم */
+  el.querySelector('.resize').addEventListener('pointerdown', e=>{
+    if(tool !== 'select') return;
+    e.stopPropagation(); e.preventDefault();
+    select('card', card.id);
+    drag = { kind:'resize', id:card.id, startX:e.clientX, startY:e.clientY, w:card.w, h:card.h };
+  });
+
+  /* تحديد + سحب الكارت (أو المجموعة) + إكمال توصيل مسلّح */
+  el.addEventListener('pointerdown', e=>{
+    if(tool !== 'select' || spaceDown || e.button === 1 || e.button === 2) return;
+    if(armed){
+      e.stopPropagation(); e.preventDefault();
+      completeArmed(card.id);
+      return;
+    }
+    const inField = !!e.target.closest('textarea,input,button,video,.port,.resize');
+    if(e.shiftKey && !inField){
+      /* Shift+دوس: إضافة للتحديد أو شيل منه */
+      e.stopPropagation(); e.preventDefault();
+      toggleCardSelection(card.id);
+      if(!selectedCards.has(card.id)) return;
+    } else if(!selectedCards.has(card.id)){
+      select('card', card.id);
+    } else {
+      selectedLink = null; refreshSelectionUI();
+    }
+    if(inField) return; /* الكتابة جوه الكارت تشتغل عادي */
+    e.preventDefault();
+    drag = { kind:'card', id:card.id, startX:e.clientX, startY:e.clientY, moved:false,
+             origins:[...selectedCards].map(id=>{ const c=cardById(id); return {id, x:c.x, y:c.y}; }) };
+  });
+  cardEls.set(card.id, el);
+  return el;
+}
+function renderCards(){
+  cardsEl.innerHTML = ''; cardEls.clear();
+  topZ = 1;
+  state.cards.forEach(c=>{ topZ = Math.max(topZ, c.z || 1); cardsEl.appendChild(createCardEl(c)); });
+  refreshArmedPort();
+}
+function renderAll(){
+  $('#boardTitle').value = state.title;
+  applyView(); renderCards(); renderLinks(); renderStrokes(); updateContext();
+}
+
+/* ---------- التحديد (متعدد) وشريط السياق ---------- */
+function refreshSelectionUI(){
+  cardEls.forEach((el, cid)=> el.classList.toggle('selected', selectedCards.has(cid)));
+  renderLinks(); updateContext();
+}
+function bringToFront(id){
+  const c = cardById(id);
+  if(c){ c.z = ++topZ; const el = cardEls.get(id); if(el) el.style.zIndex = c.z; }
+}
+/* select('card',id) = تحديد كارت واحد بس، select('link',id) = وصلة، select(null) = إلغاء */
+function select(type, id){
+  selectedCards.clear();
+  selectedLink = null;
+  if(type === 'card' && id){ selectedCards.add(id); bringToFront(id); }
+  if(type === 'link') selectedLink = id;
+  refreshSelectionUI();
+}
+function deselect(){ select(null, null); }
+function toggleCardSelection(id){
+  selectedLink = null;
+  if(selectedCards.has(id)) selectedCards.delete(id);
+  else { selectedCards.add(id); bringToFront(id); }
+  refreshSelectionUI();
+}
+function selectAll(){
+  setTool('select');
+  selectedCards = new Set(state.cards.map(c => c.id));
+  selectedLink = null;
+  refreshSelectionUI();
+  if(state.cards.length)
+    toast('اتحدد ' + arabicNum(state.cards.length) + ' عنصر — اسحب أي واحد فيهم عشان تحركهم كلهم.');
+  else toast('اللوحة فاضية، مفيش حاجة تتحدد.');
+}
+
+function updateContext(){
+  let html = '';
+  if(tool === 'draw'){
+    html = '<span>لون القلم</span>' + DRAW_COLORS.map(c =>
+      `<button class="swatch ${c===drawColor?'active':''}" data-draw="${c}" style="background:${c}" aria-label="لون"></button>`).join('')
+      + '<span style="margin-inline-start:6px">السمك</span>'
+      + [2,3.5,6].map(w =>
+        `<button class="width-btn ${w===drawWidth?'active':''}" data-width="${w}" aria-label="سمك ${w}"><span style="width:${w+3}px;height:${w+3}px"></span></button>`).join('');
+  } else if(selectedCards.size){
+    const cards = [...selectedCards].map(cardById).filter(Boolean);
+    const notes = cards.filter(c => c.type === 'note');
+    if(cards.length > 1)
+      html = `<span class="ctx-count">محدد ${arabicNum(cards.length)} عنصر</span>`;
+    if(notes.length && notes.length === cards.length){
+      html += (cards.length === 1 ? '<span>لون الملاحظة</span>' : '')
+        + NOTE_COLORS.map(col =>
+          `<button class="swatch ${notes.every(n=>n.color===col)?'active':''}" data-note="${col}" style="background:${col}" aria-label="لون ملاحظة"></button>`).join('');
+    }
+    html += `<button class="ctx-btn" data-act="copy">نسخ</button>
+             <button class="ctx-btn" data-act="dup">تكرار</button>
+             <button class="ctx-btn danger" data-act="del">حذف${cards.length > 1 ? ' الكل' : ''}</button>`;
+  } else if(selectedLink){
+    html = `<button class="ctx-btn" data-act="label">تسمية الوصلة</button>
+            <button class="ctx-btn danger" data-act="dellink">حذف الوصلة</button>`;
+  }
+  contextbar.innerHTML = html;
+  contextbar.classList.toggle('show', !!html);
+  contextbar.querySelectorAll('[data-draw]').forEach(b=> b.onclick = ()=>{ drawColor = b.dataset.draw; updateContext(); });
+  contextbar.querySelectorAll('[data-width]').forEach(b=> b.onclick = ()=>{ drawWidth = +b.dataset.width; updateContext(); });
+  contextbar.querySelectorAll('[data-note]').forEach(b=> b.onclick = ()=>{
+    noteColor = b.dataset.note;
+    selectedCards.forEach(id=>{
+      const c = cardById(id);
+      if(c && c.type === 'note'){
+        c.color = noteColor;
+        const el = cardEls.get(id); if(el) el.style.background = c.color;
+      }
+    });
+    commit(); updateContext();
+  });
+  contextbar.querySelectorAll('[data-act]').forEach(b=> b.onclick = ()=>{
+    const act = b.dataset.act;
+    if(act === 'del') deleteSelected();
+    if(act === 'dup') duplicateSelected();
+    if(act === 'copy') copySelected(false);
+    if(act === 'dellink') deleteLink(selectedLink);
+    if(act === 'label'){
+      const r = contextbar.getBoundingClientRect();
+      openLabelEditor(selectedLink, r.left + r.width/2, r.top - 10);
+    }
+  });
+}
+
+/* ---------- عمليات على الكروت والوصلات ---------- */
+let cascade = 0;
+function addCard(partial, at){
+  const center = at || viewCenter();
+  const off = (cascade++ % 6) * 26;
+  const card = Object.assign({
+    id:uid(), type:'text', w:270, h:180, z:++topZ, title:'', body:'',
+    x: center.x - 135 + off, y: center.y - 110 + off,
+  }, partial);
+  if(at){ card.x = at.x - card.w/2; card.y = at.y - 40; }
+  state.cards.push(card);
+  cardsEl.appendChild(createCardEl(card));
+  select('card', card.id);
+  commit();
+  return card;
+}
+function deleteCard(id){
+  selectedCards = new Set([id]); selectedLink = null;
+  deleteSelected();
+}
+function deleteSelected(){
+  if(selectedLink && !selectedCards.size){ deleteLink(selectedLink); return; }
+  if(!selectedCards.size) return;
+  const ids = selectedCards;
+  state.cards = state.cards.filter(c => !ids.has(c.id));
+  state.links = state.links.filter(l => !ids.has(l.from) && !ids.has(l.to));
+  ids.forEach(id=>{ const el = cardEls.get(id); if(el) el.remove(); cardEls.delete(id); });
+  if(armed && (ids.has(armed.from) || ids.has(armed.to))) disarm();
+  deselect(); renderLinks(); commit();
+}
+/* نسخ مجموعة كروت بمعرّفات جديدة، والوصلات اللي بينها تفضل مربوطة */
+function cloneCards(cards, links, dx, dy){
+  const idMap = new Map();
+  const copies = cards.map(c=>{
+    const copy = JSON.parse(JSON.stringify(c));
+    copy.id = uid(); copy.x += dx; copy.y += dy; copy.z = ++topZ;
+    idMap.set(c.id, copy.id);
+    return copy;
+  });
+  const newLinks = links
+    .filter(l => idMap.has(l.from) && idMap.has(l.to))
+    .map(l => ({ id:uid(), from:idMap.get(l.from), to:idMap.get(l.to), label:l.label || '' }));
+  copies.forEach(c=>{ state.cards.push(c); cardsEl.appendChild(createCardEl(c)); });
+  state.links.push(...newLinks);
+  selectedCards = new Set(copies.map(c => c.id));
+  selectedLink = null;
+  refreshSelectionUI(); commit();
+  return copies;
+}
+function duplicateSelected(){
+  const cards = [...selectedCards].map(cardById).filter(Boolean);
+  if(!cards.length) return;
+  cloneCards(cards, state.links, 34, 34);
+}
+function duplicateCard(id){
+  selectedCards = new Set([id]); selectedLink = null;
+  duplicateSelected();
+}
+function copySelected(cut){
+  const cards = [...selectedCards].map(cardById).filter(Boolean);
+  if(!cards.length) return false;
+  const ids = new Set(cards.map(c => c.id));
+  clipboard = {
+    cards: JSON.parse(JSON.stringify(cards)),
+    links: JSON.parse(JSON.stringify(
+      state.links.filter(l => ids.has(l.from) && ids.has(l.to)))),
+  };
+  pasteCount = 0;
+  if(cut){
+    deleteSelected();
+    toast('اتقص ' + arabicNum(cards.length) + ' عنصر — الصقه بـ Ctrl+V.');
+  } else {
+    toast('اتنسخ ' + arabicNum(cards.length) + ' عنصر — الصقه بـ Ctrl+V.');
+  }
+  return true;
+}
+function pasteClipboard(){
+  if(!clipboard || !clipboard.cards.length) return false;
+  pasteCount++;
+  const off = 34 * pasteCount;
+  cloneCards(clipboard.cards, clipboard.links, off, off);
+  return true;
+}
+
+function deleteLink(id){
+  state.links = state.links.filter(l => l.id !== id);
+  deselect(); renderLinks(); commit();
+}
+function addLink(from, to){
+  if(from === to) return false;
+  if(state.links.some(l => l.from === from && l.to === to)){
+    toast('الوصلة دي موجودة أصلًا بين الكارتين دول.');
+    return false;
+  }
+  state.links.push({ id:uid(), from, to, label:'' });
+  renderLinks(); commit();
+  return true;
+}
+
+/* ---------- محرر تسمية الوصلة ---------- */
+let labelLinkId = null;
+function openLabelEditor(linkId, clientX, clientY){
+  const l = state.links.find(x => x.id === linkId); if(!l) return;
+  labelLinkId = linkId;
+  const ed = $('#labelEditor'), inp = $('#labelInput');
+  inp.value = l.label || '';
+  ed.classList.add('show');
+  ed.style.left = clamp(clientX - 130, 8, innerWidth - 280) + 'px';
+  ed.style.top = clamp(clientY - 64, 8, innerHeight - 90) + 'px';
+  setTimeout(()=>{ inp.focus(); inp.select(); }, 30);
+}
+function closeLabelEditor(saveIt){
+  const ed = $('#labelEditor');
+  if(saveIt && labelLinkId){
+    const l = state.links.find(x => x.id === labelLinkId);
+    if(l){ l.label = $('#labelInput').value.trim(); renderLinks(); commit(); }
+  }
+  labelLinkId = null;
+  ed.classList.remove('show');
+}
+$('#labelSave').addEventListener('click', ()=> closeLabelEditor(true));
+$('#labelInput').addEventListener('keydown', e=>{
+  if(e.key === 'Enter') closeLabelEditor(true);
+  if(e.key === 'Escape') closeLabelEditor(false);
+  e.stopPropagation();
+});
+
+/* ---------- التوصيل على طراز n8n ---------- */
+function refreshArmedPort(){
+  cardEls.forEach((el, id)=>{
+    el.querySelector('.port-out').classList.toggle('armed', !!armed && armed.from === id);
+    el.querySelector('.port-in').classList.toggle('armed', !!armed && armed.to === id);
+  });
+  const hint = $('#connectHint');
+  if(armed){
+    $('#connectHintText').textContent = armed.from
+      ? 'دوس على الكروت اللي عايز توصلها — تقدر تتفرع لكذا كارت'
+      : 'دوس على الكروت اللي هتوصل للكارت ده';
+    hint.classList.add('show');
+    viewport.classList.add('connecting');
+  } else {
+    hint.classList.remove('show');
+    viewport.classList.remove('connecting');
+  }
+}
+function arm(obj){ armed = obj; refreshArmedPort(); }
+function disarm(){ armed = null; tempSvg.innerHTML = ''; clearLinkTarget(); refreshArmedPort(); }
+function completeArmed(targetId){
+  if(!armed) return;
+  if(armed.from) addLink(armed.from, targetId);
+  else addLink(targetId, armed.to);
+  /* بنفضل مسلّحين عشان التفرع لكذا كارت، لحد ما يدوس «خلاص» أو Esc */
+}
+$('#connectDone').addEventListener('click', disarm);
+
+function cardAtWorld(p){
+  for(let i = state.cards.length - 1; i >= 0; i--){
+    const c = state.cards[i];
+    if(p.x >= c.x - 14 && p.x <= c.x + c.w + 14 && p.y >= c.y - 8 && p.y <= c.y + c.h + 8) return c;
+  }
+  return null;
+}
+function clearLinkTarget(){
+  cardEls.forEach(el => el.classList.remove('link-target'));
+}
+function drawTempLink(fromCard, toPoint, reverse){
+  const p1 = reverse ? toPoint : outAnchor(fromCard);
+  const p2 = reverse ? inAnchor(fromCard) : toPoint;
+  tempSvg.innerHTML = `<path d="${linkPathD(p1, p2)}" fill="none" stroke="#1e6b4f"
+    stroke-width="2.8" stroke-dasharray="7 5" stroke-linecap="round"/>
+    <circle cx="${toPoint.x}" cy="${toPoint.y}" r="6" fill="#1e6b4f"/>`;
+}
+function startConnect(e, cardId, dir){
+  if(tool !== 'select') setTool('select');
+  e.stopPropagation(); e.preventDefault();
+  if(armed && ((dir === 'out' && armed.from === cardId) || (dir === 'in' && armed.to === cardId))){
+    disarm(); return; /* دوسة تانية على نفس المنفذ = إلغاء */
+  }
+  disarm();
+  select('card', cardId);
+  drag = { kind:'connect', id:cardId, dir, startX:e.clientX, startY:e.clientY, moved:false };
+}
+
+/* ---------- التعامل مع مؤشر اللوحة ---------- */
+viewport.addEventListener('contextmenu', e => e.preventDefault());
+
+viewport.addEventListener('pointerdown', e=>{
+  pointers.set(e.pointerId, { x:e.clientX, y:e.clientY });
+  if(pointers.size === 2){
+    const [p1, p2] = [...pointers.values()];
+    pinch = { d:Math.hypot(p2.x-p1.x, p2.y-p1.y),
+              cx:(p1.x+p2.x)/2, cy:(p1.y+p2.y)/2, view:{...state.view} };
+    drag = null; tempSvg.innerHTML = ''; endMarquee();
+    return;
+  }
+  const onCard = e.target.closest('.card') || e.target.closest('.link-label');
+  /* تحريك اللوحة بـ Space أو الزرار الأيمن/الأوسط — حتى لو بدأ فوق كارت */
+  if(spaceDown || e.button === 1 || e.button === 2){
+    e.preventDefault();
+    drag = { kind:'pan', startX:e.clientX, startY:e.clientY,
+             vx:state.view.x, vy:state.view.y, moved:false };
+    viewport.classList.add('panning');
+    return;
+  }
+  if(onCard) return; /* الكارت بيتصرف بنفسه */
+  const p = toWorld(e.clientX, e.clientY);
+
+  if(armed){ disarm(); return; }
+
+  if(tool === 'draw' && e.button === 0){
+    drag = { kind:'draw', points:[[p.x, p.y]] };
+    drawLiveStroke(drag.points);
+    return;
+  }
+  if(tool === 'erase' && e.button === 0){
+    drag = { kind:'erase', changed:false };
+    eraseAt(p);
+    return;
+  }
+  /* سحب الخلفية بالماوس = مستطيل تحديد، وباللمس = تحريك اللوحة */
+  if(e.pointerType === 'touch'){
+    drag = { kind:'pan', startX:e.clientX, startY:e.clientY,
+             vx:state.view.x, vy:state.view.y, moved:false };
+    viewport.classList.add('panning');
+    return;
+  }
+  drag = { kind:'marquee', startX:e.clientX, startY:e.clientY, moved:false,
+           additive:e.shiftKey, base:new Set(selectedCards) };
+});
+
+/* مستطيل التحديد: أي كارت يلمسه المستطيل يدخل في التحديد */
+const marqueeEl = $('#marquee');
+function updateMarquee(e){
+  const r = viewport.getBoundingClientRect();
+  const x1 = Math.min(drag.startX, e.clientX) - r.left;
+  const y1 = Math.min(drag.startY, e.clientY) - r.top;
+  const x2 = Math.max(drag.startX, e.clientX) - r.left;
+  const y2 = Math.max(drag.startY, e.clientY) - r.top;
+  marqueeEl.style.left = x1 + 'px'; marqueeEl.style.top = y1 + 'px';
+  marqueeEl.style.width = (x2 - x1) + 'px'; marqueeEl.style.height = (y2 - y1) + 'px';
+  marqueeEl.classList.add('show');
+  viewport.classList.add('marqueeing');
+  const a = toWorld(Math.min(drag.startX, e.clientX), Math.min(drag.startY, e.clientY));
+  const b = toWorld(Math.max(drag.startX, e.clientX), Math.max(drag.startY, e.clientY));
+  selectedCards = new Set(drag.additive ? drag.base : []);
+  state.cards.forEach(c=>{
+    if(c.x < b.x && c.x + c.w > a.x && c.y < b.y && c.y + c.h > a.y)
+      selectedCards.add(c.id);
+  });
+  selectedLink = null;
+  refreshSelectionUI();
+}
+function endMarquee(){
+  marqueeEl.classList.remove('show');
+  viewport.classList.remove('marqueeing');
+}
+
+function drawLiveStroke(points){
+  tempSvg.innerHTML = `<path d="${strokeD(points)}" fill="none" stroke="${drawColor}"
+    stroke-width="${drawWidth}" stroke-linecap="round" stroke-linejoin="round"/>`;
+}
+function distToSegment(px, py, x1, y1, x2, y2){
+  const dx = x2-x1, dy = y2-y1, len2 = dx*dx + dy*dy || 1;
+  let t = ((px-x1)*dx + (py-y1)*dy) / len2;
+  t = clamp(t, 0, 1);
+  return Math.hypot(px - (x1 + t*dx), py - (y1 + t*dy));
+}
+function eraseAt(p){
+  const radius = 14 / state.view.k;
+  const before = state.strokes.length;
+  state.strokes = state.strokes.filter(s=>{
+    for(let i = 0; i < s.points.length; i++){
+      const a = s.points[i], b = s.points[Math.min(i+1, s.points.length-1)];
+      if(distToSegment(p.x, p.y, a[0], a[1], b[0], b[1]) < radius + s.width/2) return false;
+    }
+    return true;
+  });
+  if(state.strokes.length !== before){
+    renderStrokes();
+    if(drag) drag.changed = true;
+  }
+}
+
+window.addEventListener('pointermove', e=>{
+  if(pointers.has(e.pointerId)) pointers.set(e.pointerId, { x:e.clientX, y:e.clientY });
+  if(pinch && pointers.size >= 2){
+    const [p1, p2] = [...pointers.values()];
+    const d = Math.hypot(p2.x-p1.x, p2.y-p1.y);
+    const cx = (p1.x+p2.x)/2, cy = (p1.y+p2.y)/2;
+    const r = viewport.getBoundingClientRect();
+    const k = clamp(pinch.view.k * d / (pinch.d || 1), 0.12, 2.5);
+    /* نقطة العالم اللي كانت تحت مركز الأصابع تفضل تحتها */
+    const wx = (pinch.cx - r.left - pinch.view.x) / pinch.view.k;
+    const wy = (pinch.cy - r.top  - pinch.view.y) / pinch.view.k;
+    state.view.k = k;
+    state.view.x = cx - r.left - wx * k;
+    state.view.y = cy - r.top  - wy * k;
+    applyView();
+    return;
+  }
+  if(!drag) return;
+  const p = toWorld(e.clientX, e.clientY);
+  const dx = (e.clientX - drag.startX) / state.view.k;
+  const dy = (e.clientY - drag.startY) / state.view.k;
+
+  if(drag.kind === 'pan'){
+    if(Math.abs(e.clientX-drag.startX) + Math.abs(e.clientY-drag.startY) > 4) drag.moved = true;
+    state.view.x = drag.vx + (e.clientX - drag.startX);
+    state.view.y = drag.vy + (e.clientY - drag.startY);
+    applyView();
+  }
+  else if(drag.kind === 'marquee'){
+    if(Math.abs(e.clientX-drag.startX) + Math.abs(e.clientY-drag.startY) > 4) drag.moved = true;
+    if(drag.moved) updateMarquee(e);
+  }
+  else if(drag.kind === 'card'){
+    if(Math.abs(dx) + Math.abs(dy) > 2) drag.moved = true;
+    drag.origins.forEach(o=>{
+      const c = cardById(o.id); if(!c) return;
+      c.x = o.x + dx; c.y = o.y + dy;
+      const el = cardEls.get(c.id);
+      if(el){ el.style.left = c.x + 'px'; el.style.top = c.y + 'px'; }
+    });
+    renderLinks();
+  }
+  else if(drag.kind === 'resize'){
+    const c = cardById(drag.id); if(!c) return;
+    c.w = Math.max(150, drag.w + dx);
+    c.h = Math.max(100, drag.h + dy);
+    const el = cardEls.get(c.id);
+    el.style.width = c.w + 'px'; el.style.height = c.h + 'px';
+    renderLinks();
+  }
+  else if(drag.kind === 'connect'){
+    if(Math.hypot(e.clientX-drag.startX, e.clientY-drag.startY) > 7) drag.moved = true;
+    const c = cardById(drag.id); if(!c) return;
+    drawTempLink(c, p, drag.dir === 'in');
+    clearLinkTarget();
+    const target = cardAtWorld(p);
+    if(target && target.id !== drag.id){
+      const el = cardEls.get(target.id);
+      if(el) el.classList.add('link-target');
+    }
+  }
+  else if(drag.kind === 'draw'){
+    const last = drag.points[drag.points.length-1];
+    if(Math.hypot(p.x-last[0], p.y-last[1]) > 2.5 / state.view.k){
+      drag.points.push([p.x, p.y]);
+      drawLiveStroke(drag.points);
+    }
+  }
+  else if(drag.kind === 'erase'){
+    eraseAt(p);
+  }
+});
+
+window.addEventListener('pointerup', e=>{
+  pointers.delete(e.pointerId);
+  if(pinch){
+    if(pointers.size < 2){ pinch = null; save(); }
+    return;
+  }
+  if(!drag) return;
+  const d = drag; drag = null;
+  viewport.classList.remove('panning');
+  const p = toWorld(e.clientX, e.clientY);
+
+  if(d.kind === 'pan'){
+    if(!d.moved && !spaceDown) deselect();
+    else save();
+  }
+  else if(d.kind === 'marquee'){
+    endMarquee();
+    if(!d.moved && !d.additive) deselect(); /* دوسة على الفاضي = إلغاء التحديد */
+  }
+  else if(d.kind === 'card' || d.kind === 'resize'){
+    if(d.kind === 'resize' || d.moved) commit();
+  }
+  else if(d.kind === 'connect'){
+    tempSvg.innerHTML = ''; clearLinkTarget();
+    if(!d.moved){
+      /* دوسة من غير سحب = وضع التوصيل المتفرع */
+      arm(d.dir === 'out' ? { from:d.id } : { to:d.id });
+    } else {
+      const target = cardAtWorld(p);
+      if(target && target.id !== d.id){
+        if(d.dir === 'out') addLink(d.id, target.id);
+        else addLink(target.id, d.id);
+      }
+    }
+  }
+  else if(d.kind === 'draw'){
+    tempSvg.innerHTML = '';
+    state.strokes.push({ id:uid(), color:drawColor, width:drawWidth, points:d.points });
+    renderStrokes(); commit();
+  }
+  else if(d.kind === 'erase'){
+    if(d.changed) commit();
+  }
+});
+window.addEventListener('pointercancel', e=>{
+  pointers.delete(e.pointerId);
+  pinch = null; drag = null; tempSvg.innerHTML = '';
+  endMarquee();
+  viewport.classList.remove('panning');
+});
+
+/* تكبير بعجلة الماوس حوالين المؤشر */
+viewport.addEventListener('wheel', e=>{
+  const ta = e.target.closest && e.target.closest('textarea');
+  if(ta && ta.scrollHeight > ta.clientHeight) return; /* سيب النص يscroll */
+  e.preventDefault();
+  zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0016));
+}, { passive:false });
+
+/* دوسة مزدوجة على الخلفية = كارت جديد */
+viewport.addEventListener('dblclick', e=>{
+  if(e.target.closest('.card') || e.target.closest('.link-label')) return;
+  if(tool !== 'select') return;
+  const card = addCard({ type:'text' }, toWorld(e.clientX, e.clientY));
+  const inp = cardEls.get(card.id).querySelector('.card-title');
+  if(inp) inp.focus();
+});
+
+/* ---------- الصور والفيديوهات ---------- */
+function readAsDataURL(file){
+  return new Promise((res, rej)=>{
+    const r = new FileReader();
+    r.onload = ()=> res(r.result);
+    r.onerror = rej;
+    r.readAsDataURL(file);
+  });
+}
+async function processImage(file){
+  const url = URL.createObjectURL(file);
+  try{
+    const img = await new Promise((res, rej)=>{
+      const i = new Image();
+      i.onload = ()=> res(i); i.onerror = rej; i.src = url;
+    });
+    const ratio = img.naturalWidth / Math.max(1, img.naturalHeight);
+    if(file.type === 'image/png' && file.size < 700*1024){
+      return { src: await readAsDataURL(file), ratio };
+    }
+    const scale = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+    const cv = document.createElement('canvas');
+    cv.width = Math.round(img.naturalWidth * scale);
+    cv.height = Math.round(img.naturalHeight * scale);
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#fffdf6'; ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.drawImage(img, 0, 0, cv.width, cv.height);
+    return { src: cv.toDataURL('image/jpeg', 0.85), ratio };
+  } finally { URL.revokeObjectURL(url); }
+}
+function replaceCardEl(card){
+  const old = cardEls.get(card.id);
+  const el = createCardEl(card);
+  if(old) old.replaceWith(el); else cardsEl.appendChild(el);
+  refreshArmedPort();
+}
+async function handleFiles(fileList, at){
+  const files = [...fileList].filter(f => f.type.startsWith('image/') || f.type.startsWith('video/'));
+  if(!files.length){ toast('الملفات دي مش صور ولا فيديوهات.'); return; }
+  let spot = at ? {...at} : viewCenter();
+  for(const file of files){
+    const isVideo = file.type.startsWith('video/');
+    let src = '', ratio = 4/3;
+    if(isVideo){
+      if(file.size <= VIDEO_STORE_LIMIT) src = await readAsDataURL(file);
+      else{
+        src = URL.createObjectURL(file);
+        toast('الفيديو أكبر من ٣٫٥ ميجا، فهيظهر في الجلسة دي بس ومش هيتحفظ. صغّره لو عايزه يفضل على اللوحة.');
+      }
+    } else {
+      const out = await processImage(file);
+      src = out.src; ratio = out.ratio;
+    }
+    const w = 300;
+    const h = clamp(w / ratio + 92, 170, 540);
+    if(pendingReplaceId){
+      const c = cardById(pendingReplaceId);
+      pendingReplaceId = null;
+      if(c){
+        c.type = isVideo ? 'video' : 'image';
+        c.src = src; c.needsFile = false; c.h = h;
+        replaceCardEl(c); select('card', c.id); renderLinks(); commit();
+        continue;
+      }
+    }
+    addCard({ type: isVideo ? 'video' : 'image', src, caption:'', w, h, needsFile:false }, spot);
+    spot = { x: spot.x + 36, y: spot.y + 36 };
+  }
+}
+$('#fileInput').addEventListener('change', e=>{
+  handleFiles(e.target.files, null);
+  e.target.value = '';
+});
+document.addEventListener('paste', e=>{
+  const files = e.clipboardData && e.clipboardData.files;
+  if(files && files.length){
+    e.preventDefault();
+    handleFiles(files, null);
+    return;
+  }
+  const typing = e.target.closest && e.target.closest('input,textarea');
+  if(!typing && clipboard && clipboard.cards.length){
+    e.preventDefault();
+    setTool('select');
+    pasteClipboard();
+  }
+});
+let dragDepth = 0;
+window.addEventListener('dragenter', e=>{
+  if(e.dataTransfer && [...e.dataTransfer.types].includes('Files')){
+    dragDepth++; $('#dropHint').classList.add('show');
+  }
+});
+window.addEventListener('dragleave', ()=>{
+  if(--dragDepth <= 0){ dragDepth = 0; $('#dropHint').classList.remove('show'); }
+});
+window.addEventListener('dragover', e=> e.preventDefault());
+window.addEventListener('drop', e=>{
+  e.preventDefault();
+  dragDepth = 0; $('#dropHint').classList.remove('show');
+  if(e.dataTransfer && e.dataTransfer.files.length)
+    handleFiles(e.dataTransfer.files, toWorld(e.clientX, e.clientY));
+});
+
+/* ---------- شريط الأدوات ---------- */
+function setTool(t){
+  tool = t;
+  document.body.className = 'tool-' + t;
+  viewport.classList.toggle('tool-draw', t === 'draw');
+  viewport.classList.toggle('tool-erase', t === 'erase');
+  document.querySelectorAll('[data-tool]').forEach(b =>
+    b.classList.toggle('active', b.dataset.tool === t));
+  if(t !== 'select') disarm();
+  updateContext();
+}
+document.querySelectorAll('[data-tool]').forEach(b =>
+  b.addEventListener('click', ()=> setTool(b.dataset.tool)));
+
+$('#selectAllBtn').addEventListener('click', selectAll);
+$('#addText').addEventListener('click', ()=>{
+  setTool('select');
+  const card = addCard({ type:'text' });
+  const inp = cardEls.get(card.id).querySelector('.card-title');
+  if(inp) inp.focus();
+});
+$('#addNote').addEventListener('click', ()=>{
+  setTool('select');
+  const card = addCard({ type:'note', color:noteColor, w:220, h:190 });
+  const ta = cardEls.get(card.id).querySelector('.card-body');
+  if(ta) ta.focus();
+});
+$('#addMedia').addEventListener('click', ()=>{
+  pendingReplaceId = null;
+  $('#fileInput').click();
+});
+
+document.addEventListener('click', e=>{
+  const b = e.target.closest && e.target.closest('button');
+  if(b) b.blur();
+});
+
+/* ---------- الشريط العلوي والتكبير ---------- */
+$('#boardTitle').addEventListener('input', e=>{
+  state.title = e.target.value;
+  document.title = state.title || 'مساحة التفكير';
+  save(); recordSoon();
+});
+$('#undoBtn').addEventListener('click', undo);
+$('#redoBtn').addEventListener('click', redo);
+$('#helpBtn').addEventListener('click', ()=> $('#help').classList.toggle('show'));
+$('#zoomIn').addEventListener('click', ()=>{
+  const r = viewport.getBoundingClientRect();
+  zoomAt(r.left + r.width/2, r.top + r.height/2, 1.25);
+});
+$('#zoomOut').addEventListener('click', ()=>{
+  const r = viewport.getBoundingClientRect();
+  zoomAt(r.left + r.width/2, r.top + r.height/2, 0.8);
+});
+$('#fitBtn').addEventListener('click', fitView);
+
+function downloadBlob(blob, filename){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=> URL.revokeObjectURL(a.href), 4000);
+}
+$('#exportBtn').addEventListener('click', ()=>{
+  downloadBlob(
+    new Blob([JSON.stringify(serialize(), null, 2)], { type:'application/json' }),
+    (state.title || 'thinking-space') + '.json');
+  toast('اتصدّرت اللوحة JSON.');
+});
+$('#importBtn').addEventListener('click', ()=> $('#importInput').click());
+$('#importInput').addEventListener('change', async e=>{
+  const file = e.target.files[0];
+  e.target.value = '';
+  if(!file) return;
+  try{
+    const s = JSON.parse(await file.text());
+    if(!s || !Array.isArray(s.cards) || !Array.isArray(s.links)) throw new Error('bad');
+    state = sanitizeState(s);
+    selectedCards.clear(); selectedLink = null; disarm();
+    renderAll(); fitView(); commit();
+    toast('اتستوردت اللوحة.');
+  }catch(err){
+    toast('الملف ده مش لوحة صالحة.');
+  }
+});
+
+/* تنزيل الملف نفسه HTML واللوحة مزروعة جواه */
+$('#downloadHtmlBtn').addEventListener('click', ()=>{
+  const clone = document.documentElement.cloneNode(true);
+  clone.querySelector('#cards').innerHTML = '';
+  clone.querySelector('#labels').innerHTML = '';
+  clone.querySelector('#strokesSvg').innerHTML = '';
+  clone.querySelector('#linksSvg').innerHTML = '';
+  clone.querySelector('#tempSvg').innerHTML = '';
+  clone.querySelector('#marquee').classList.remove('show');
+  clone.querySelector('#contextbar').innerHTML = '';
+  clone.querySelector('#contextbar').classList.remove('show');
+  clone.querySelector('#toast').textContent = '';
+  clone.querySelector('#help').classList.remove('show');
+  clone.querySelector('#connectHint').classList.remove('show');
+  clone.querySelector('#labelEditor').classList.remove('show');
+  clone.querySelector('#boardTitle').setAttribute('value', state.title || 'مساحة التفكير');
+  clone.querySelector('title').textContent = state.title || 'مساحة التفكير';
+  clone.querySelector('body').className = '';
+  const data = JSON.stringify(serialize()).replace(/</g, '\\u003c');
+  const seedId = uid();
+  const seed = document.createElement('script');
+  seed.textContent =
+    'try{var k=' + JSON.stringify(STORE_KEY) + ',id=' + JSON.stringify(seedId) + ';' +
+    'if(localStorage.getItem(k+"-seed")!==id){' +
+    'localStorage.setItem(k,JSON.stringify(' + data + '));' +
+    'localStorage.setItem(k+"-seed",id);}}catch(e){}';
+  clone.querySelector('head').appendChild(seed);
+  const html = '<!doctype html>\n' + clone.outerHTML;
+  downloadBlob(new Blob([html], { type:'text/html;charset=utf-8' }), 'thinking-space.html');
+  toast('نزل الملف HTML واللوحة جواه.');
+});
+
+/* ---------- لوحة المفاتيح ---------- */
+document.addEventListener('keydown', e=>{
+  const typing = e.target.closest && e.target.closest('input,textarea');
+  if(typing){
+    /* الكتابة جوه الكروت: كل الاختصارات الطبيعية تشتغل (Ctrl+A/C/V/Z...) */
+    if(e.key === 'Escape') e.target.blur();
+    return;
+  }
+  const mod = e.ctrlKey || e.metaKey;
+  const key = e.key.toLowerCase();
+  const code = e.code || ''; /* مكان الزرار نفسه، عشان الاختصارات تشتغل على العربي كمان */
+  if(mod && code === 'KeyA'){ e.preventDefault(); selectAll(); return; }
+  if(mod && code === 'KeyC'){ if(copySelected(false)) e.preventDefault(); return; }
+  if(mod && code === 'KeyX'){ if(copySelected(true)) e.preventDefault(); return; }
+  if(mod && code === 'KeyV') return; /* اللصق بيتم في حدث paste (صور أو كروت منسوخة) */
+  if(mod && code === 'KeyD'){ e.preventDefault(); duplicateSelected(); return; }
+  if(mod && code === 'KeyZ'){ e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if(mod && code === 'KeyY'){ e.preventDefault(); redo(); return; }
+  if(mod && (code === 'Digit0' || code === 'Numpad0')){ e.preventDefault(); fitView(); return; }
+  if(mod && (code === 'Equal' || code === 'NumpadAdd')){
+    e.preventDefault();
+    const r = viewport.getBoundingClientRect();
+    zoomAt(r.left + r.width/2, r.top + r.height/2, 1.25); return;
+  }
+  if(mod && (code === 'Minus' || code === 'NumpadSubtract')){
+    e.preventDefault();
+    const r = viewport.getBoundingClientRect();
+    zoomAt(r.left + r.width/2, r.top + r.height/2, 0.8); return;
+  }
+  if(mod) return;
+  if(e.key === 'Escape'){
+    if(armed) disarm();
+    else if($('#labelEditor').classList.contains('show')) closeLabelEditor(false);
+    else { deselect(); $('#help').classList.remove('show'); }
+  }
+  else if(e.key === 'Delete' || e.key === 'Backspace'){
+    if(selectedCards.size || selectedLink){ e.preventDefault(); deleteSelected(); }
+  }
+  else if(e.key === ' '){ spaceDown = true; viewport.classList.add('space-pan'); e.preventDefault(); }
+  else if(code === 'KeyV') setTool('select');
+  else if(code === 'KeyP') setTool('draw');
+  else if(code === 'KeyE') setTool('erase');
+  else if(e.key.startsWith('Arrow') && selectedCards.size){
+    e.preventDefault();
+    const step = e.shiftKey ? 24 : 6;
+    let dx = 0, dy = 0;
+    if(e.key === 'ArrowLeft') dx = -step;
+    if(e.key === 'ArrowRight') dx = step;
+    if(e.key === 'ArrowUp') dy = -step;
+    if(e.key === 'ArrowDown') dy = step;
+    selectedCards.forEach(id=>{
+      const c = cardById(id); if(!c) return;
+      c.x += dx; c.y += dy;
+      const el = cardEls.get(id);
+      if(el){ el.style.left = c.x + 'px'; el.style.top = c.y + 'px'; }
+    });
+    renderLinks(); save(); recordSoon();
+  }
+});
+document.addEventListener('keyup', e=>{
+  if(e.key === ' '){ spaceDown = false; viewport.classList.remove('space-pan'); }
+});
+window.addEventListener('blur', ()=>{
+  spaceDown = false; viewport.classList.remove('space-pan');
+});
+
+/* حفظ أخير قبل ما الصفحة تتقفل */
+window.addEventListener('beforeunload', ()=>{
+  try{ localStorage.setItem(STORE_KEY, JSON.stringify(serialize())); }catch(e){}
+});
+
+/* ---------- البداية ---------- */
+const firstRun = (()=>{ try{ return !localStorage.getItem(STORE_KEY); }catch(e){ return true; } })();
+state = loadState();
+document.title = state.title || 'مساحة التفكير';
+renderAll();
+if(firstRun && innerWidth < 640) fitView();
+record();
+updateUndoBtns();
+</script>
+</body>
+</html>
